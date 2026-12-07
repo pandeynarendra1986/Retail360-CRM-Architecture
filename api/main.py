@@ -317,3 +317,55 @@ def update_customer_consent(
         "sms_consent": consent_record.sms_consent,
         "whatsapp_consent": consent_record.whatsapp_consent
     }
+
+# GET API - Customer 360 Profile
+@app.get("/customers/{customer_id}/360")
+def get_customer_360(
+    customer_id: int,
+    db: Session = Depends(get_db)
+):
+    # Get customer profile
+    customer = db.query(CustomerDB).filter(
+        CustomerDB.customer_id == customer_id
+    ).first()
+
+    if not customer:
+        raise HTTPException(
+            status_code=404,
+            detail="Customer not found"
+        )
+
+    # Get customer consent
+    consent_record = db.query(CustomerConsentDB).filter(
+        CustomerConsentDB.customer_id == customer_id
+    ).first()
+
+    email_consent = consent_record.email_consent if consent_record else False
+    sms_consent = consent_record.sms_consent if consent_record else False
+    whatsapp_consent = consent_record.whatsapp_consent if consent_record else False
+
+    # Calculate customer segment
+    if email_consent and sms_consent and whatsapp_consent:
+        customer_segment = "ALL CHANNELS"
+    elif email_consent or sms_consent or whatsapp_consent:
+        customer_segment = "MULTI / PARTIAL CHANNEL"
+    else:
+        customer_segment = "NO CHANNEL"
+
+    # Return Customer 360 Profile
+    return {
+        "customer_id": customer.customer_id,
+        "profile": {
+            "first_name": customer.first_name,
+            "last_name": customer.last_name,
+            "email": customer.email,
+            "mobile_number": customer.mobile_number,
+            "date_of_birth": customer.date_of_birth
+        },
+        "consent": {
+            "email_consent": email_consent,
+            "sms_consent": sms_consent,
+            "whatsapp_consent": whatsapp_consent
+        },
+        "customer_segment": customer_segment
+    }
